@@ -1,0 +1,16 @@
+{
+  "name": "Runway",
+  "short_name": "Runway",
+  "description": "How long your money lasts: shifts, hustles, paydays and what's safe to spend.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F2EF",
+  "theme_color": "#F2F2EF",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

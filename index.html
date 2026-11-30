@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F2EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Runway">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -646,6 +651,15 @@ textarea.input.paste { font-family: var(--mono); font-size: 14px; }
 .alloc-row + .alloc-row::before { content: ""; position: absolute; top: 0; left: 60px; right: 0; border-top: .5px solid var(--line); }
 .alloc-row .input { height: 40px; padding: 0 10px; font-size: 16px; }
 .alloc-amt { position: relative; min-width: 0; }
+.anyai summary { list-style: none; cursor: pointer; display: grid; gap: 2px; }
+.anyai summary::-webkit-details-marker { display: none; }
+.anyai summary b { font-size: 15px; }
+.anyai[open] summary { margin-bottom: 4px; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--fg-2); }
+.manifest.money .mf-head, .manifest.money .mf-row { grid-template-columns: 24px minmax(0, 1fr) auto; }
+.manifest.money .mf-date { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.manifest.money .mf-hrs { font-size: 16px; white-space: nowrap; }
+.mf-hrs.pos { color: var(--good); }
 .alloc-mid { display: grid; gap: 6px; min-width: 0; }
 .alloc-opts { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; min-width: 0; }
 .alloc-row .alloc-opts select.input { height: 32px; width: auto; max-width: 100%; padding: 0 28px 0 8px; font-size: 13px; border-radius: 9px; text-overflow: ellipsis; }
@@ -841,6 +855,7 @@ const Sync = {
   ref(key) { return key === 'core' ? this.db.doc('rw/core') : this.db.doc('ledger/' + key); },
   save(key) {
     this.local();
+    pushSync();
     if (!this.db) return;
     this.pending[key] = true;
     clearTimeout(this.timers[key]);
@@ -1421,7 +1436,7 @@ function vHustles() {
         ${!trading && all6.perHr != null ? `<div class="vsjob"><div class="bar"><i class="${all6.perHr >= jh ? 'good' : all6.perHr >= jh * 0.6 ? 'warn' : 'bad'}" style="width:${pctOf(Math.max(0, all6.perHr), vmax)}%"></i><span class="pace" style="left:${pctOf(jh, vmax)}%" title="Your job"></span></div><div class="vs-legend"><span>${money(all6.perHr, { dp: 2 })}/hr here</span><span>Tick = job, ${money(jh, { dp: 2 })}/hr</span></div></div>` : ''}
         ${all6.n ? `<div>${spark(series, series[5] < 0 ? 'bad' : 'good')}<div class="spark-scale">${months.map(k => `<span>${monthLabel(k, true)}</span>`).join('')}</div></div>` : ''}
         <p class="small muted">${trading ? (all6.n ? `${all6.n} plays · best ${money(all6.best, { sign: true })} · worst ${money(all6.worst)}${all6.hours ? ` · ${money(all6.perHr, { dp: 2 })}/hr of screen time` : ''}` : 'Log each play’s profit or loss after you close it.') : (all6.n ? `${money(all6.income, { dp: 0 })} in · ${money(all6.cost, { dp: 0 })} costs · ${all6.hours} h` : 'Log money in, costs and hours.')}</p>
-        <div class="row actions"><button class="btn sm" data-act="hx" data-hustle="${h.id}">${ic('plus')}Log ${trading ? 'a play' : 'money'}</button><button class="btn sm" data-act="hdetail" data-id="${h.id}">History</button><span class="grow"></span><button class="btn sm ghost" data-act="hustle" data-id="${h.id}">Edit</button></div>
+        <div class="row actions"><button class="btn sm" data-act="hx" data-hustle="${h.id}">${ic('plus')}Log ${trading ? 'a play' : 'money'}</button><button class="btn sm" data-act="hdetail" data-id="${h.id}">History</button><button class="btn sm" data-act="ai" data-kind="plays" data-hustle="${h.id}">Import</button><span class="grow"></span><button class="btn sm ghost" data-act="hustle" data-id="${h.id}">Edit</button></div>
       </section>`;
     }).join('')}
     <button class="btn block dashed" data-act="hustle">${ic('plus')}Add a hustle</button>
@@ -1491,7 +1506,7 @@ function openSheet(html) {
   const f = sh.querySelector('[autofocus]') || sh.querySelector('input:not([type=hidden]):not([type=radio]), select, button');
   if (f) setTimeout(() => f.focus({ preventScroll: true }), 30);
 }
-function closeSheet() { $('#sheet').hidden = true; $('#scrim').hidden = true; $('#sheet').innerHTML = ''; document.body.style.overflow = ''; U.imp = null; U.confirmClear = false; U.planDraft = null; if (U.schedCtl) { U.schedCtl.abort(); U.schedCtl = null; } if (U.sched && U.sched.url) { try { URL.revokeObjectURL(U.sched.url); } catch (e) {} } U.sched = null; if (U.dirty) { U.dirty = false; render(); } }
+function closeSheet() { $('#sheet').hidden = true; $('#scrim').hidden = true; $('#sheet').innerHTML = ''; document.body.style.overflow = ''; U.imp = null; U.confirmClear = false; U.planDraft = null; if (U.schedCtl) { U.schedCtl.abort(); U.schedCtl = null; } if (U.sched && U.sched.url) { try { URL.revokeObjectURL(U.sched.url); } catch (e) {} } U.sched = null; if (U.aiCtl) { U.aiCtl.abort(); U.aiCtl = null; } if (U.ai && U.ai.url) { try { URL.revokeObjectURL(U.ai.url); } catch (e) {} } U.ai = null; if (U.dirty) { U.dirty = false; render(); } }
 const head = (title, extra = '') => `<div class="sheet-head"><h2>${title}</h2><div class="row">${extra}<button class="iconbtn sm" data-act="close" aria-label="Close">${ic('close')}</button></div></div>`;
 
 function sQuick() {
@@ -1647,6 +1662,7 @@ function sSetup() {
       </div>
       <button class="btn primary block">Save balances</button>
     </form>
+    ${notifHtml()}
     <div class="group pad stack">
       <h3>Your data</h3>
       <p class="hint">${U.sync === 'cloud' ? 'Saved to your private Runway storage, so it follows you to any device where you open this page.' : 'Saved in this browser.'}</p>
@@ -1656,7 +1672,8 @@ function sSetup() {
 }
 function sImport() {
   const r = U.imp;
-  openSheet(`${head('Import from your bank')}
+  openSheet(`${head('Import spending')}
+    <div class="row"><span class="btn sm primary" aria-current="true">Bank CSV file</span><button class="btn sm quiet" data-act="ai" data-kind="spend">Screenshot</button></div>
     <p class="small muted">In RBC online banking, go to <b>Account Services → Download Transactions</b> and pick CSV. Wealthsimple and most banks export CSV too. Runway skips anything you already logged.</p>
     <div class="grid2">
       <label class="field"><span>Account</span><select class="input" id="impAcct" data-change="impAcct">${ACCTS.map(([v, l]) => `<option value="${v}" ${r && r.acct === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -1913,14 +1930,15 @@ function sSched() {
     body = `<p class="muted">${img ? 'Add a screenshot or photo of your schedule, or paste it.' : 'Paste your schedule.'} ${ai ? 'Claude reads the shifts' : 'Runway reads the shifts'} and you check them before anything saves.</p>
       ${img ? (st.file ? `<div class="dz-file"><img class="dz-thumb" src="${esc(st.url)}" alt=""><div class="grow"><b>${esc(st.file.name || 'Screenshot')}</b><div class="small muted">${Math.max(1, Math.round(st.file.size / 1024))} KB</div></div><button class="iconbtn sm" type="button" data-act="schedClearFile" aria-label="Remove image">${ic('close')}</button></div>`
         : `<label class="dropzone" id="schedDrop"><input type="file" accept="${esc((Sync.imgTypes || ['image/png', 'image/jpeg', 'image/webp']).join(','))}" data-change="schedFile" aria-label="Choose a schedule screenshot"><span class="dz-icon">${ic('scan')}</span><b>Add a screenshot of your schedule</b><span class="hint">Tap to pick a photo or screenshot, or paste one</span></label>`) + '<div class="or-rule">or paste it</div>' : ''}
-      <textarea class="input paste" id="schedText" rows="5" placeholder="Mon Dec 1   9:00–5:00&#10;Wed Dec 3   4pm–10pm&#10;Sat Dec 6   10–6">${esc(st.text)}</textarea>
+      <textarea class="input paste" id="schedText" rows="5" placeholder="Paste your schedule, or the JSON reply from any AI&#10;Mon Dec 1   9:00–5:00&#10;Wed Dec 3   4pm–10pm">${esc(st.text)}</textarea>
       <div class="grid2">
         <label class="field"><span>Your name on it (if it lists everyone)</span><input class="input" id="schedName" value="${esc(j.schedName || '')}" placeholder="Optional"></label>
         <label class="field"><span>Unpaid break, 5h+ shifts</span><select class="input" id="schedBreak">${[0, 15, 30, 45, 60].map(m => `<option value="${m}" ${num(j.breakMin) === m ? 'selected' : ''}>${m ? m + ' min' : 'None'}</option>`).join('')}</select></label>
       </div>
       ${st.error ? `<div class="alert bad"><span class="al-ic">${ic('stop')}</span><div class="grow">${esc(st.error)}</div></div>` : ''}
       <button class="btn primary block" data-act="schedRead">Read my schedule</button>
-      ${ai ? '' : '<p class="hint">Reading photos needs Claude, which works when Runway is open in Claude. Pasted text works anywhere.</p>'}`;
+      ${anyAI('shifts')}
+      ${ai ? '' : '<p class="hint">Plain text like “Mon Dec 1 9–5” also works without any AI.</p>'}`;
   }
   openSheet(`${head('Import schedule')}${body}`);
 }
@@ -1942,19 +1960,14 @@ async function readSchedule() {
   keepSchedInputs(); saveCore();
   if (!st.file && !st.text.trim()) { st.error = 'Add a screenshot or paste your schedule first.'; return sSched(); }
   st.error = ''; st.note = '';
+  const j0 = st.file ? undefined : extractJSON(st.text);
+  if (j0 !== undefined && (Array.isArray(j0) || (j0 && Array.isArray(j0.shifts)))) { st.raw = (Array.isArray(j0) ? j0 : j0.shifts).map(cleanShift).filter(Boolean); st.note = j0 && typeof j0.note === 'string' ? j0.note.slice(0, 200) : ''; finishSched(); return sSched(); }
   if (!Sync.sample) { st.raw = parseScheduleText(st.text).map(cleanShift).filter(Boolean); finishSched(); return sSched(); }
   st.status = 'reading'; sSched();
   const ctl = new AbortController(); U.schedCtl = ctl;
   const name = S.core.job.schedName;
   const now = parse(today()).toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const prompt = `You are reading a work schedule for a personal budgeting app. Today is ${now} (${today()}).
-${name ? `The person's name on the schedule is "${name}". Return only that person's shifts. If you can't tell which rows are theirs, return every row and fill "person".` : `If the schedule lists several people, return every row and fill "person" with the name on that row.`}
-Work out full dates. If the year or month is missing, use the dates closest to today; schedules usually cover the current or next few weeks.
-Use 24-hour HH:MM times. "hours" is end minus start in hours (an overnight shift ends the next day). Do not subtract breaks. Skip days off, vacation, and blank days.
-Reply with only JSON in exactly this shape:
-{"shifts":[{"date":"2026-12-01","start":"09:00","end":"17:00","hours":8,"person":"","note":""}],"people":[],"note":""}
-A shift's "note" is the role or location if shown, else "". The top-level "note" is one short sentence about anything you were unsure of, else "".
-${st.text.trim() ? `Schedule text:\n"""\n${st.text.slice(0, 8000)}\n"""` : ''}${st.file ? '\nThe schedule is in the attached image.' : ''}`;
+  const prompt = aiPrompt('shifts', { text: st.text, file: !!st.file });
   const opts = { signal: ctl.signal };
   if (st.file) opts.images = [st.file];
   try {
@@ -1974,6 +1987,311 @@ ${st.text.trim() ? `Schedule text:\n"""\n${st.text.slice(0, 8000)}\n"""` : ''}${
     }
   }
   if (U.sched === st && !$('#sheet').hidden) sSched();
+}
+
+/* ---------- AI import: Claude reads it inside the app, or any AI by copy and paste ---------- */
+function extractJSON(text) {
+  const s = String(text || '').trim(); if (!s) return undefined;
+  const tryP = t => { try { return JSON.parse(t); } catch (e) { return undefined; } };
+  let v = tryP(s); if (v !== undefined) return v;
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) { v = tryP(fence[1].trim()); if (v !== undefined) return v; }
+  const a = s.search(/[\[{]/), b = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+  if (a >= 0 && b > a) { v = tryP(s.slice(a, b + 1)); if (v !== undefined) return v; }
+  return undefined;
+}
+const todayLong = () => parse(today()).toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const AI_SHAPE = {
+  shifts: '{"shifts":[{"date":"2026-12-01","start":"09:00","end":"17:00","hours":8,"person":"","note":""}],"people":[],"note":""}',
+  spend: '{"transactions":[{"date":"2026-11-28","merchant":"Tim Hortons","amount":-4.85,"category":"food"}],"note":""}',
+  plays: '{"entries":[{"date":"2026-11-27","amount":45.2,"hours":0.5,"note":"SPY 600C 0DTE"}],"note":""}'
+};
+function aiPrompt(kind, o = {}) {
+  const any = !!o.any, t = today();
+  let ask;
+  if (kind === 'shifts') {
+    const name = S.core.job.schedName;
+    ask = `${any ? 'I’m attaching a screenshot or photo of my work schedule.' : 'Read this work schedule for a personal budgeting app.'}
+${name ? `My name on the schedule is "${name}". Return only my shifts. If you can’t tell which rows are mine, return every row and fill "person".` : 'If the schedule lists several people, return every row and fill "person" with the name on that row.'}
+Use 24-hour HH:MM times. "hours" is end minus start in hours (an overnight shift ends the next day). Don’t subtract breaks. Skip days off, vacation and blank days. A shift’s "note" is the role or location if shown, else "".`;
+  } else if (kind === 'spend') {
+    ask = `${any ? 'I’m attaching a screenshot of my bank, credit card or Apple Wallet transactions.' : 'Read the transactions in this bank, credit card or Apple Wallet screenshot for a personal budgeting app.'}
+List every transaction you can see, once. Amounts are negative for purchases and money out, and positive for refunds and money in. If a pending charge also shows as posted, list it once.
+"merchant" is the clean store name, like "Tim Hortons", without card numbers or codes.
+"category" must be one of: ${SPEND_CATS.map(c => c.id).join(', ')}, income, transfer. Use transfer for credit card payments and moves between my own accounts.`;
+  } else {
+    const h = S.core.hustles.find(x => x.id === o.hustle) || {};
+    ask = h.kind === 'trading'
+      ? `${any ? 'I’m attaching a screenshot of my brokerage activity (for example Wealthsimple).' : 'Read this brokerage activity screenshot (for example Wealthsimple) for a personal budgeting app.'}
+I want the realized profit or loss of each closed trade. Match each sell or close with its buy or open on the same contract, and take money received minus money paid, after fees. One entry per closed trade, dated the day it closed. Leave out trades that are still open. If the screenshot already shows profit or loss per trade, use those numbers.
+"note" is the ticker and contract, like "SPY 600C 0DTE". "hours" is 0 unless shown.`
+      : `${any ? `I’m attaching a screenshot from my side hustle "${h.name || 'hustle'}": sales, payouts, fees or purchases.` : `Read this screenshot from a side hustle called "${h.name || 'hustle'}" (sales, payouts, fees or purchases) for a personal budgeting app.`}
+List each sale, payout, fee or purchase once. Amounts are positive for money in and negative for costs. "note" says what it was. "hours" is 0 unless shown.`;
+  }
+  const when = `Today is ${todayLong()} (${t}). Work out full dates. If the year or month is missing, use the date closest to today. "Today" means ${t} and "Yesterday" means ${addDays(t, -1)}.`;
+  const out = `Reply with only JSON${any ? ' in one ```json code block' : ''}, in exactly this shape:\n${AI_SHAPE[kind]}\nThe top-level "note" is one short sentence about anything you weren’t sure of, else "".`;
+  const text = !any && o.text && String(o.text).trim() ? `\nText:\n"""\n${String(o.text).slice(0, 8000)}\n"""` : '';
+  return `${ask}\n${when}\n${out}${text}${!any && o.file ? '\nIt’s in the attached image.' : ''}`;
+}
+const anyAI = (kind, hustle = '') => `<details class="group pad anyai"${Sync.sample ? '' : ' open'}><summary><b>Use ChatGPT, Gemini or any AI</b><span class="hint">Works anywhere, even outside Claude.</span></summary>
+    <ol class="steps"><li>Tap <b>Copy prompt</b>.</li><li>Open any AI app, paste the prompt and attach your screenshot.</li><li>Copy its whole reply, paste it in the box above, then tap <b>Read</b>.</li></ol>
+    <button class="btn sm" type="button" data-act="copyPrompt" data-kind="${kind}" data-hustle="${esc(hustle)}">Copy prompt</button>
+    <textarea class="input paste" id="promptBox" rows="6" readonly hidden aria-label="Prompt to copy"></textarea>
+  </details>`;
+const scanning = msg => `<div class="scanning" role="status">${flaps('READING')}<div class="scan-bar"><i></i></div><p>${esc(msg)}</p></div><button class="btn block" data-act="aiStop">Stop</button>`;
+const dropHtml = (st, act, clearAct, label) => st.file
+  ? `<div class="dz-file"><img class="dz-thumb" src="${esc(st.url)}" alt=""><div class="grow"><b>${esc(st.file.name || 'Screenshot')}</b><div class="small muted">${Math.max(1, Math.round(st.file.size / 1024))} KB</div></div><button class="iconbtn sm" type="button" data-act="${clearAct}" aria-label="Remove image">${ic('close')}</button></div>`
+  : `<label class="dropzone"><input type="file" accept="${esc((Sync.imgTypes || ['image/png', 'image/jpeg', 'image/webp']).join(','))}" data-change="${act}" aria-label="Choose a screenshot"><span class="dz-icon">${ic('scan')}</span><b>${esc(label)}</b><span class="hint">Tap to pick a screenshot or photo, or paste one</span></label>`;
+
+function sAI(kind, hustle) {
+  if (!U.ai || U.ai.kind !== kind) U.ai = { kind, hustle: hustle || (kind === 'plays' ? (S.core.hustles.find(h => h.kind === 'trading') || S.core.hustles[0] || {}).id || '' : ''), status: 'idle', file: null, url: '', text: '', rows: [], note: '', error: '', acct: 'card' };
+  const st = U.ai, ai = !!Sync.sample, img = ai && Sync.imgOK;
+  const h = S.core.hustles.find(x => x.id === st.hustle) || {};
+  let body;
+  if (st.status === 'reading') body = scanning('Claude is reading your screenshot. This can take up to a minute.');
+  else if (st.status === 'done') {
+    const picked = st.rows.filter(r => r.pick), net = sum(picked, r => r.amt);
+    body = `<form class="stack" data-form="aiSave">
+      <div class="manifest money">
+        <div class="mf-head"><span></span><span>${kind === 'spend' ? 'Transaction' : 'Entry'}</span><span>Amount</span></div>
+        ${st.rows.map((r, i) => `<label class="mf-row"><input type="checkbox" class="check" name="pick" value="${i}" data-change="aiPick" ${r.pick ? 'checked' : ''}>
+          <span class="mf-date">${esc(kind === 'spend' ? r.merchant : (r.note || (r.amt > 0 ? 'Money in' : 'Cost')))}<small>${esc(dow(r.date))} ${esc(bdate(r.date))}${kind === 'spend' ? ' · ' + esc(catOf(r.cat).name) : r.hours ? ' · ' + r.hours + ' h' : ''}</small></span>
+          <span class="mf-hrs ${r.amt > 0 ? 'pos' : ''}">${money(r.amt, { sign: true, dp: 2 })}</span>${r.dup ? '<span class="mf-note">Looks already logged, so it’s unticked</span>' : ''}</label>`).join('')}
+        <div class="mf-foot"><span>${picked.length} of ${st.rows.length} ticked</span><span>Net <b>${money(net, { sign: true, dp: 2 })}</b></span></div>
+      </div>
+      ${st.note ? `<p class="hint">${esc(st.note)}</p>` : ''}
+      <div class="row"><button class="btn quiet" type="button" data-act="aiBack">Back</button><button class="btn primary grow" ${picked.length ? '' : 'disabled'}>Import ${picked.length}</button></div>
+    </form>`;
+  } else {
+    const intro = kind === 'spend' ? 'Screenshot your bank app, card statement or Apple Wallet and Runway turns it into transactions. Handy for anything without a CSV.'
+      : h.kind === 'trading' ? 'Screenshot your Wealthsimple activity and Runway works out the profit or loss on each closed trade.'
+      : 'Screenshot sales, payouts or receipts for this hustle.';
+    body = `${kind === 'spend' ? `<div class="row"><button class="btn sm quiet" data-act="import">Bank CSV file</button><span class="btn sm primary" aria-current="true">Screenshot</span></div>` : ''}
+      <p class="muted">${intro}</p>
+      ${img ? dropHtml(st, 'aiFile', 'aiClearFile', 'Add a screenshot') + '<div class="or-rule">or paste an AI’s reply</div>' : ''}
+      <textarea class="input paste" id="aiText" rows="4" placeholder="${ai ? 'Paste text, or the JSON reply from any AI' : 'Paste the JSON reply from your AI here'}">${esc(st.text)}</textarea>
+      ${kind === 'spend'
+        ? `<label class="field"><span>Which account is it from?</span><select class="input" id="aiAcct">${ACCTS.map(([v, l]) => `<option value="${v}" ${st.acct === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
+        : `<label class="field"><span>Hustle</span><select class="input" id="aiHustle" data-change="aiHustle">${S.core.hustles.map(x => `<option value="${x.id}" ${x.id === st.hustle ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
+      ${st.error ? `<div class="alert bad"><span class="al-ic">${ic('stop')}</span><div class="grow">${esc(st.error)}</div></div>` : ''}
+      <button class="btn primary block" data-act="aiRead">Read it</button>
+      ${anyAI(kind, st.hustle)}`;
+  }
+  openSheet(`${head(kind === 'spend' ? 'Import spending' : 'Import ' + esc(h.name || 'hustle'))}${body}`);
+}
+function keepAIInputs() {
+  const st = U.ai; if (!st) return;
+  if ($('#aiText')) st.text = $('#aiText').value;
+  if ($('#aiAcct')) st.acct = $('#aiAcct').value;
+  if ($('#aiHustle')) st.hustle = $('#aiHustle').value;
+}
+function aiRow(st, r) {
+  if (!r || typeof r !== 'object') return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) ? r.date : toISO(r.date);
+  if (!date) return null;
+  const amt = round2(num(r.amount ?? r.amt));
+  if (!amt) return null;
+  if (st.kind === 'spend') {
+    const merchant = String(r.merchant || r.description || r.name || '').replace(/\s+/g, ' ').trim().slice(0, 48) || 'Unknown';
+    const cat = CATS.some(c => c.id === r.category) ? r.category : autoCat(merchant, amt);
+    return { date, amt, merchant, cat, pick: true };
+  }
+  return { date, amt, hours: Math.max(0, num(r.hours)), note: String(r.note || '').trim().slice(0, 60), pick: true };
+}
+function aiTake(st, j) {
+  const list = Array.isArray(j) ? j : (j && (st.kind === 'spend' ? (j.transactions || j.entries) : (j.entries || j.plays || j.trades))) || [];
+  st.note = j && typeof j.note === 'string' ? j.note.slice(0, 200) : '';
+  st.rows = (Array.isArray(list) ? list : []).map(r => aiRow(st, r)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+  for (const r of st.rows) {
+    r.dup = st.kind === 'spend'
+      ? all('tx').some(t => Math.abs(t.amt - r.amt) < 0.005 && Math.abs(diffDays(t.date, r.date)) <= 3)
+      : all('hx').some(x => x.hustle === st.hustle && x.date === r.date && Math.abs(x.amt - r.amt) < 0.005);
+    if (r.dup) r.pick = false;
+  }
+  st.status = st.rows.length ? 'done' : 'idle';
+  st.error = st.rows.length ? '' : 'Couldn’t find any entries in that. Check you pasted the whole reply.';
+}
+async function aiRead() {
+  const st = U.ai; if (!st) return;
+  keepAIInputs();
+  if (!st.file && !st.text.trim()) { st.error = 'Add a screenshot or paste the AI’s reply first.'; return sAI(st.kind); }
+  st.error = ''; st.note = '';
+  const j = st.file ? undefined : extractJSON(st.text);
+  if (j !== undefined && typeof j === 'object') { aiTake(st, j); return sAI(st.kind); }
+  if (!Sync.sample) {
+    if (st.kind === 'spend') { const r = readBankCSV(st.text); if (r.raw) { aiTake(st, r.raw.map(x => ({ date: x.date, merchant: x.merchant, amount: x.amt }))); return sAI(st.kind); } }
+    st.error = 'That isn’t the AI’s JSON reply. Tap Copy prompt below, run it in any AI with your screenshot, and paste its whole reply here.';
+    return sAI(st.kind);
+  }
+  st.status = 'reading'; sAI(st.kind);
+  const ctl = new AbortController(); U.aiCtl = ctl;
+  const opts = { signal: ctl.signal }; if (st.file) opts.images = [st.file];
+  try {
+    const out = await Sync.sample.json(aiPrompt(st.kind, { hustle: st.hustle, text: st.text, file: !!st.file }), opts);
+    if (U.ai !== st) return;
+    aiTake(st, out);
+  } catch (e) {
+    if (U.ai !== st) return;
+    st.status = 'idle';
+    if (!(e && e.code === 'cancelled')) {
+      st.error = schedErr(e);
+      if (e && ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e.code)) Sync.sample = null;
+      if (e && e.code === 'images_unavailable') Sync.imgOK = false;
+    }
+  }
+  if (U.ai === st && !$('#sheet').hidden) sAI(st.kind);
+}
+function setAIFile(file) {
+  const st = U.ai; if (!st || !file) return;
+  keepAIInputs();
+  if (st.url) { try { URL.revokeObjectURL(st.url); } catch (e) {} }
+  st.file = file; st.url = URL.createObjectURL(file); st.error = '';
+  sAI(st.kind);
+}
+function copyPrompt(kind, hustle) {
+  if (kind === 'shifts') keepSchedInputs(); else keepAIInputs();
+  const p = aiPrompt(kind, { any: true, hustle: hustle || (U.ai && U.ai.hustle) });
+  const show = () => { const box = $('#promptBox'); if (box) { box.hidden = false; box.value = p; box.focus(); box.select(); } toast('Select the prompt below and copy it'); };
+  try {
+    navigator.clipboard.writeText(p).then(() => toast('Prompt copied. Paste it into any AI with your screenshot.'), show);
+  } catch (e) { show(); }
+}
+
+/* ---------- phone notifications (home-screen web app only) ----------
+   The phone works out what's coming (paydays, bills, the daily number) and sends that short list to the
+   runway-push server on Supabase, which delivers each one on time. Server: supabase/runway-push.sql + functions/runway-push. */
+const SERVER = { url: 'https://qhekfoxcbpbtpzukzxxg.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZWtmb3hjYnBidHB6dWt6eHhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NTI0MjYsImV4cCI6MjEwODAyODQyNn0.DvttZSPuHe-R28OWYW4QtQAse6UJBlr1rArxsgAbmVU' };
+const PK = 'runway:push';
+const Push = { d: (() => { try { return JSON.parse(localStorage.getItem(PK) || 'null') || {}; } catch (e) { return {}; } })(), key: (() => { try { return localStorage.getItem('runway:vapid') || ''; } catch (e) { return ''; } })() };
+const pushSaveLocal = () => { try { localStorage.setItem(PK, JSON.stringify(Push.d)); } catch (e) {} };
+const inClaude = () => !!window.claude;
+const pushCan = () => !inClaude() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const pushPrefs = () => ({ dailyAt: '09:00', evening: true, eveningAt: '20:30', bills: true, payday: true, ...(Push.d.prefs || {}) });
+async function rpc(fn, args = {}) {
+  let r;
+  try { r = await fetch(`${SERVER.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SERVER.key, authorization: 'Bearer ' + SERVER.key, 'content-type': 'application/json' }, body: JSON.stringify(args) }); }
+  catch (e) { throw { code: 'down' }; }
+  if (r.status === 404) throw { code: 'nosetup' };
+  if (!r.ok) throw { code: 'down' };
+  return r.json();
+}
+const b64key = s => { const p = '='.repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))); };
+async function prepPush() {
+  if (!pushCan()) return '';
+  Push.err = '';
+  try { const r = await rpc('rw_push_vapid'); if (r && r.key) { if (r.key !== Push.key) { Push.key = r.key; localStorage.setItem('runway:vapid', r.key); } } else Push.err = 'warming'; } catch (e) { Push.err = (e && e.code) || 'down'; }
+  return Push.key;
+}
+// What's coming, as short messages with exact send times. Rebuilt whenever money changes.
+function pushEvents() {
+  const P = pushPrefs(), now = Date.now(), t = today(), out = [];
+  const at = (date, hm) => { const [h, m] = String(hm || '09:00').split(':').map(Number); const d = parse(date); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
+  const p = plan(), pays = p.pays;
+  const goalsOn = sum(pays.slice(0, 2), x => planFor(x.pay, x.net).items.length) > 0 || S.core.goals.length > 0;
+  const hook = goalsOn ? ' and still hit your goals' : '';
+  const periodDaily = i => {
+    const cur = pays[i]; if (!cur) return null;
+    const nxt = pays[i + 1] ? pays[i + 1].pay : addDays(cur.pay, periodLen());
+    const left = cur.net - planFor(cur.pay, cur.net).total - sum(billsBetween(cur.pay, nxt), b => b.amount);
+    return { daily: left / Math.max(1, diffDays(cur.pay, nxt)), until: nxt };
+  };
+  const billsOn = d => billsBetween(d, addDays(d, 1));
+  for (let i = 0; i < 8; i++) {
+    const d = addDays(t, i), tomorrow = addDays(d, 1);
+    const payIdx = pays.findIndex(x => x.pay === d);
+    const due = P.bills ? billsOn(tomorrow) : [];
+    const billTxt = due.length ? ` Tomorrow: ${due.map(b => `${b.name} ${money(b.amount, { dp: 0 })}`).join(', ')}.` : '';
+    if (payIdx >= 0 && P.payday) {
+      const pay = pays[payIdx], pl = planFor(pay.pay, pay.net), w = periodDaily(payIdx);
+      const planTxt = pl.items.length ? ` Plan: ${pl.items.slice(0, 3).map(x => `${money(x.amt, { dp: 0 })} ${x.label || destName(x.dest)}`).join(', ')}.` : '';
+      const dayTxt = w && w.daily > 0 ? ` That’s about ${money(w.daily, { dp: 0 })} a day until ${fmtDate(w.until)}.` : '';
+      out.push({ k: 'p:' + d, at: at(d, '08:00'), t: `Payday: about ${money(pay.net, { dp: 0 })}`, b: `Lands today.${planTxt}${dayTxt} Open Runway to confirm it.${billTxt}` });
+      continue;
+    }
+    if (!P.dailyAt) { if (billTxt) out.push({ k: 'b:' + d, at: at(d, '09:00'), t: 'Bill tomorrow', b: billTxt.trim() }); continue; }
+    let title, body;
+    if (d < p.P0.pay) {
+      if (p.safe < 0) { title = `Over by ${money(-p.safe, { dp: 0 })}`; body = `You’ve spent past your line until payday ${dow(p.P0.pay)}. Skip extras today.`; }
+      else { title = `Safe today: ${money(p.daily, { dp: 0 })}`; body = `Spend about ${money(p.daily, { dp: 0 })} or less today${hook}. Payday is ${diffDays(d, p.P0.pay) === 1 ? 'tomorrow' : fmtDay(p.P0.pay)}.`; }
+    } else {
+      const idx = pays.reduce((a, x, j) => x.pay <= d ? j : a, -1), w = periodDaily(idx);
+      if (!w) continue;
+      if (w.daily <= 0) { title = 'This pay is spoken for'; body = `Bills and your plan use this whole paycheque. Stick to essentials until ${fmtDate(w.until)}.`; }
+      else { title = `Safe today: about ${money(w.daily, { dp: 0 })}`; body = `Spend about ${money(w.daily, { dp: 0 })} or less today${hook}.`; }
+    }
+    out.push({ k: 'd:' + d, at: at(d, P.dailyAt), t: title, b: body + billTxt });
+  }
+  if (P.evening) {
+    const spent = spendIn(t, t), left = p.safe, days = Math.max(1, p.daysLeft - 1), next = left / days;
+    const morning = (left + spent) / Math.max(1, p.daysLeft);
+    const over = spent - morning;
+    const body = spent <= 0 ? `No spending logged today. Tomorrow you can spend about ${money(Math.max(0, next), { dp: 0 })}.`
+      : over > 1 ? `You spent ${money(spent, { dp: 0 })} today, ${money(over, { dp: 0 })} over your number. Tomorrow’s number: about ${money(Math.max(0, next), { dp: 0 })}.`
+      : `You spent ${money(spent, { dp: 0 })} today and stayed under. Tomorrow you can spend about ${money(Math.max(0, next), { dp: 0 })}.`;
+    if (d0Before(p)) out.push({ k: 'e:' + t, at: at(t, P.eveningAt), t: over > 1 ? 'Over today' : 'Today’s wrap-up', b: body });
+  }
+  return out.filter(e => e.at > now - 60000).sort((a, b) => a.at - b.at).slice(0, 14);
+}
+const d0Before = p => today() < p.P0.pay;
+async function pushSave(sub) {
+  const r = await rpc('rw_push_save', { p_id: Push.d.id || null, p_secret: Push.d.secret || null, p_sub: sub, p_events: sub ? pushEvents() : null });
+  if (r && r.ok === false) throw { code: r.error || 'fail' };
+  if (sub && r && r.id) { Push.d = { ...Push.d, id: r.id, secret: r.secret, on: true }; pushSaveLocal(); }
+  return r;
+}
+async function pushOn() {
+  if (!pushCan()) throw { code: isIOS() && !standalone() ? 'install' : 'unsupported' };
+  if (isIOS() && !standalone()) throw { code: 'install' };
+  if (Notification.permission === 'denied') throw { code: 'denied' };
+  const key = Push.key || await prepPush();
+  if (!key) throw { code: Push.err || 'warming' };
+  const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.ready);
+  let sub = await reg.pushManager.getSubscription();
+  try { if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(key) }); }
+  catch (e) { if (Notification.permission === 'denied' || (e && e.name === 'NotAllowedError')) throw { code: 'denied' }; throw { code: 'fail', msg: e && e.message }; }
+  if (Notification.permission !== 'granted') { const perm = await Notification.requestPermission(); if (perm !== 'granted') throw { code: 'denied' }; }
+  await pushSave(sub.toJSON());
+  lastPushSig = '';
+}
+async function pushOff() {
+  try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+  try { await rpc('rw_push_save', { p_id: Push.d.id || null, p_secret: Push.d.secret || null, p_sub: null, p_events: null }); } catch (e) {}
+  Push.d = { prefs: Push.d.prefs }; pushSaveLocal();
+}
+async function pushTest() { const r = await rpc('rw_push_test', { p_id: Push.d.id || null, p_secret: Push.d.secret || null }); if (r && r.ok === false) throw { code: r.error || 'fail' }; }
+let lastPushSig = '', pushTimer = null;
+function pushSync(delay = 8000) {
+  if (!(Push.d.on && Push.d.id) || !pushCan()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    try {
+      const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+      if (!sub) { Push.d.on = false; pushSaveLocal(); return; }
+      const sig = JSON.stringify(pushEvents()) + sub.endpoint;
+      if (sig === lastPushSig) return;
+      await pushSave(sub.toJSON()); lastPushSig = sig;
+    } catch (e) {}
+  }, delay);
+}
+const pushErr = e => ({ install: 'On iPhone, add Runway to your Home Screen first (Share, then Add to Home Screen), and open it from there.', unsupported: 'This browser can’t do notifications.', denied: 'Notifications are blocked. Turn them on for Runway in your phone’s Settings, then Notifications.', nosetup: 'The notifications server isn’t set up yet.', down: 'Can’t reach the notifications server right now. Try again in a bit.', warming: 'The notifications server is still starting up. Try again in about 10 minutes.', too_soon: 'Give it 30 seconds between tests.', not_found: 'This phone isn’t registered. Turn notifications off and on again.' })[e && e.code] || ('Couldn’t turn on notifications' + (e && e.msg ? ` (${e.msg})` : '.'));
+function notifHtml() {
+  if (inClaude()) return `<div class="group pad stack"><h3>Notifications</h3><p class="hint">Payday, bill and daily-number alerts work in the home-screen version of Runway. Open it from your GitHub Pages link in Safari, tap Share, then Add to Home Screen.</p></div>`;
+  const P = pushPrefs(), onNow = !!(Push.d.on && Push.d.id);
+  const why = !pushCan() ? 'This browser can’t do notifications.' : isIOS() && !standalone() ? 'On iPhone, first tap Share, then Add to Home Screen, and open Runway from there.' : '';
+  return `<div class="group pad stack" id="notifbox"><div class="row between"><h3>Notifications</h3><span class="sign ${onNow ? 'ok' : 'dist'}">${onNow ? 'On' : 'Off'}</span></div>
+    <p class="hint">Paydays, bills the day before, and each morning how much you can spend and still hit your goals. An evening wrap-up tells you if you went over.</p>
+    ${why ? `<p class="hint">${esc(why)}</p>` : ''}
+    <div class="grid2">
+      <label class="field"><span>Daily number at</span><input class="input" type="time" id="nDaily" value="${esc(P.dailyAt)}" data-change="notifPref"></label>
+      <label class="field"><span>Evening wrap-up at</span><input class="input" type="time" id="nEve" value="${esc(P.eveningAt)}" data-change="notifPref"></label>
+    </div>
+    <label class="check-row"><input type="checkbox" class="check" id="nEveOn" ${P.evening ? 'checked' : ''} data-change="notifPref">Evening wrap-up</label>
+    <label class="check-row"><input type="checkbox" class="check" id="nBills" ${P.bills ? 'checked' : ''} data-change="notifPref">Bills the day before</label>
+    <label class="check-row"><input type="checkbox" class="check" id="nPay" ${P.payday ? 'checked' : ''} data-change="notifPref">Payday morning</label>
+    <div class="row wrap">${onNow ? `<button class="btn sm" data-act="notifTest">Send a test</button><button class="btn sm quiet" data-act="notifOff">Turn off</button>` : `<button class="btn sm primary" data-act="notifOn" ${pushCan() ? '' : 'disabled'}>Turn on notifications</button>`}</div>
+  </div>`;
 }
 
 /* ---------- render ---------- */
@@ -2028,6 +2346,15 @@ const ACT = {
   planUnit: d => { readPlan(); const r = U.planDraft.rows.find(x => x.id === d.id); if (r) r.mode = r.mode === 'pct' ? 'amt' : 'pct'; sPlan(U.planDraft.pay, true); },
   planSugg: d => { readPlan(); U.planDraft.rows.push({ id: uid(), label: d.label, mode: d.mode, value: d.value, dest: d.dest, every: d.dest === 'invest' || d.dest.startsWith('goal:') }); sPlan(U.planDraft.pay, true); },
   sched: () => { U.sched = null; sSched(); },
+  ai: d => { U.ai = null; sAI(d.kind, d.hustle); },
+  aiRead: () => { aiRead(); },
+  aiStop: () => { if (U.aiCtl) U.aiCtl.abort(); },
+  aiBack: () => { if (U.ai) { U.ai.status = 'idle'; sAI(U.ai.kind); } },
+  aiClearFile: () => { const st = U.ai; if (!st) return; keepAIInputs(); if (st.url) { try { URL.revokeObjectURL(st.url); } catch (e) {} } st.file = null; st.url = ''; sAI(st.kind); },
+  copyPrompt: d => copyPrompt(d.kind, d.hustle),
+  notifOn: async () => { try { await pushOn(); toast('Notifications are on'); } catch (e) { toast(pushErr(e)); } sSetup(); },
+  notifOff: async () => { await pushOff(); toast('Notifications are off'); sSetup(); },
+  notifTest: async () => { try { await pushTest(); toast('Test sent. It should arrive in a few seconds.'); } catch (e) { toast(pushErr(e)); } },
   schedRead: () => { readSchedule(); },
   schedStop: () => { if (U.schedCtl) U.schedCtl.abort(); },
   schedBack: () => { if (U.sched) { U.sched.status = 'idle'; sSched(); } },
@@ -2104,6 +2431,18 @@ const FORM = {
     saveCore(); closeSheet(); render();
     const pl = planFor(pay, payInfo(pay).net);
     toast(rows.length ? `Plan saved. ${money(pl.left, { dp: 0 })} left to spend from that pay.` : 'Plan cleared');
+  },
+  aiSave: () => {
+    const st = U.ai; if (!st) return;
+    const at = Date.now(); let n = 0;
+    for (const r of st.rows) {
+      if (!r.pick) continue;
+      if (st.kind === 'spend') upsert('tx', { id: uid(), date: r.date, amt: r.amt, merchant: r.merchant, cat: r.cat, acct: st.acct || 'card', at, src: 'ai' });
+      else upsert('hx', { id: uid(), hustle: st.hustle, date: r.date, amt: r.amt, hours: r.hours, note: r.note, at, src: 'ai' });
+      n++;
+    }
+    const kind = st.kind; closeSheet(); go(kind === 'spend' ? 'spend' : 'hustles');
+    toast(`Imported ${n} ${kind === 'spend' ? 'transaction' + (n === 1 ? '' : 's') : 'entr' + (n === 1 ? 'y' : 'ies')}`);
   },
   schedSave: () => {
     const st = U.sched; if (!st) return;
@@ -2230,6 +2569,10 @@ document.addEventListener('change', async e => {
   if (k === 'hxHustle') { const amt = el.form.querySelector('[name=amount]').value; sHx(el.value); const a = $('#sheet [name=amount]'); if (a) a.value = amt; }
   if (k === 'planDest') { readPlan(); const r = U.planDraft && U.planDraft.rows.find(x => x.dest === el.value && el.closest('.alloc-row').querySelector('[name=rid]').value === x.id); if (r && (!r.label || DESTS().some(([, l]) => l === r.label))) r.label = ''; sPlan(U.planDraft.pay, true); }
   if (k === 'schedFile') { setSchedFile(el.files && el.files[0]); }
+  if (k === 'aiFile') { setAIFile(el.files && el.files[0]); }
+  if (k === 'aiPick') { const r = U.ai && U.ai.rows[+el.value]; if (r) { r.pick = el.checked; sAI(U.ai.kind); } }
+  if (k === 'aiHustle') { keepAIInputs(); sAI(U.ai.kind); }
+  if (k === 'notifPref') { Push.d.prefs = { ...pushPrefs(), dailyAt: $('#nDaily').value, eveningAt: $('#nEve').value, evening: $('#nEveOn').checked, bills: $('#nBills').checked, payday: $('#nPay').checked }; pushSaveLocal(); lastPushSig = ''; pushSync(500); }
   if (k === 'schedPick') { const r = U.sched && U.sched.rows[+el.value]; if (r) { r.pick = el.checked; sSched(); } }
   if (k === 'preset') { const h = el.form.querySelector('input[name=hours]'); h.value = el.value; }
   if (k === 'impAcct') { if (U.imp) U.imp.acct = el.value; }
@@ -2261,9 +2604,11 @@ document.addEventListener('change', async e => {
   }
 });
 document.addEventListener('paste', e => {
-  const st = U.sched; if (!st || st.status !== 'idle' || $('#sheet').hidden || !Sync.imgOK) return;
+  if ($('#sheet').hidden || !Sync.imgOK) return;
   const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type));
-  if (f) { e.preventDefault(); setSchedFile(f); }
+  if (!f) return;
+  if (U.sched && U.sched.status === 'idle') { e.preventDefault(); setSchedFile(f); }
+  else if (U.ai && U.ai.status === 'idle') { e.preventDefault(); setAIFile(f); }
 });
 for (const [ev, on] of [['dragenter', true], ['dragover', true], ['dragleave', false], ['drop', false]]) document.addEventListener(ev, e => { const z = e.target.closest && e.target.closest('.dropzone'); if (z) z.classList.toggle('is-over', on); });
 document.addEventListener('focusout', () => { setTimeout(() => { if (U.dirty && $('#sheet').hidden) { const a = document.activeElement; if (!(a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) { U.dirty = false; render(); } } }, 0); });
@@ -2315,6 +2660,11 @@ const h0 = location.hash.slice(1);
 if (TABS.some(t => t[0] === h0)) U.tab = h0;
 render();
 Sync.connect();
+if (!window.claude && 'serviceWorker' in navigator && /^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)) {
+  navigator.serviceWorker.register('sw.js').then(() => { prepPush(); pushSync(1500); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { const h = e.data && e.data.open ? String(e.data.open).split('#')[1] : ''; if (h && TABS.some(t => t[0] === h)) go(h); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); pushSync(1500); } });
+}
 })();
 </script>
 
